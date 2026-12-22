@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "A React library that adds semantic NLP validation on top of react-hook-form",
   "type": "module",
-  "main": "./src/lib/index.js",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
