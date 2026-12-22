@@ -1,335 +1,207 @@
-# react-semantic-form
+[English](#en) | [Русский](#ru)
 
-React-библиотека, которая добавляет **семантический анализ текста** поверх [react-hook-form](https://react-hook-form.com/). Пока пользователь печатает сообщение в поле формы, библиотека на лету определяет, к какой теме оно относится (финансы, техническая проблема, поддержка аккаунта или «общее»), и показывает результат под полем. Это удобно, например, для автоматической маршрутизации обращений в нужный отдел.
+<a id="en"></a>
 
-Обычная валидация (длина, формат email и т. д.) остаётся на `zod`, а NLP-анализ работает рядом с ней и не мешает.
+# Support request routing system (thesis project)
 
----
+The system receives support requests, detects their topic, creates a task in a tracker, notifies the team and replies to the customer in their own language.
 
-## Содержание
+**Current state:** only a frontend prototype is ready. There is no backend yet.
 
-1. [Как это работает](#как-это-работает)
-2. [Установка и запуск](#установка-и-запуск)
-3. [Быстрый старт](#быстрый-старт)
-4. [API](#api)
-   - [`useSemanticForm`](#usesemanticformoptions)
-   - [`SemanticField`](#semanticfield)
-   - [`analyzeText`](#analyzetexttext)
-5. [Категории и ключевые слова](#категории-и-ключевые-слова)
-6. [Как считается результат](#как-считается-результат)
-7. [Демо-приложение](#демо-приложение)
-8. [Структура проекта](#структура-проекта)
-9. [Ограничения и подводные камни](#ограничения-и-подводные-камни)
+## What works now
 
----
+- Request form: name, email, message.
+- Field validation with Zod.
+- Topic detection in the browser while the user types.
+- A list of submitted requests with topic and confidence.
 
-## Как это работает
+Requests are not sent anywhere and disappear when the page is reloaded.
 
-Под капотом три части:
+## Getting started
 
-| Часть             | Что делает                                                                                                        |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `analyzeText`     | Чистая функция: берёт строку, возвращает категорию, уверенность, оценки по категориям и найденные ключевые слова. |
-| `useSemanticForm` | Хук-обёртка над `useForm` из react-hook-form с подключённым `zod`-резолвером и доп. методами для семантики.       |
-| `SemanticField`   | Готовый компонент-textarea, который сам показывает панель «Live semantic analysis» под полем.                     |
-
-Для разбора текста используются:
-
-- **[compromise](https://github.com/spencermountain/compromise)** — лёгкий NLP: выделяет из текста существительные, глаголы и отдельные термы.
-- **[fuse.js](https://www.fusejs.io/)** — нечёткий поиск: сопоставляет эти слова со словарями ключевых слов категорий. Благодаря этому опечатки и близкие формы слов тоже находятся (например, `paymnet` → `payment`).
-- **zod** + **@hookform/resolvers** — обычная схема валидации.
-
-Всё работает **на клиенте**, без запросов к серверу и без внешних API.
-
----
-
-## Установка и запуск
-
-Пакет называется `react-semantic-form` (версия `1.0.0`). В `package.json` он пока не опубликован в npm: точка входа — `./src/lib/index.js`, то есть библиотеку подключают прямо из исходников.
+Requires Node.js 20.19+ or 22.12+.
 
 ```bash
-# 1. Установить зависимости
+cd web
 npm install
-
-# 2. Запустить демо-приложение (Vite)
 npm run dev
-
-# 3. Собрать демо
-npm run build
-
-# 4. Посмотреть собранную версию
-npm run preview
 ```
 
-### Зависимости
+Build: `npm run build`.
+
+## Structure
 
 ```
-react, react-dom            ^18.3.1
-react-hook-form             ^7.53.0
-zod                         ^3.23.8
-@hookform/resolvers         ^3.9.0
-compromise                  ^14.14.0
-fuse.js                     ^7.0.0
-```
-
-Dev: `vite ^5.4.1`, `@vitejs/plugin-react ^4.3.1`.
-
-### Использование в своём проекте
-
-Пока библиотека не в npm, самый простой способ — скопировать папку `src/lib/` в свой проект и установить те же зависимости. Дальше импортируйте из `index.js`:
-
-```js
-import { useSemanticForm, SemanticField, analyzeText } from './lib'
-```
-
----
-
-## Быстрый старт
-
-Минимальная форма с семантическим полем:
-
-```jsx
-import { FormProvider } from 'react-hook-form'
-import { z } from 'zod'
-import { useSemanticForm, SemanticField } from './lib'
-
-const schema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Please enter a valid email'),
-  message: z.string().min(10, 'Please describe your issue (min 10 characters)'),
-})
-
-export function SupportForm() {
-  const form = useSemanticForm({
-    schema,
-    semanticFields: ['message'],
-  })
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = form
-
-  const onSubmit = (data) => {
-    // Анализ итогового текста, например для маршрутизации тикета
-    const result = form.analyzeField(data.message)
-    console.log('Отправить в отдел:', result.category, result.confidence)
-    reset()
-  }
-
-  return (
-    <FormProvider {...form}>
-      <form onSubmit={handleSubmit(onSubmit)} noValidate>
-        <input placeholder="Name" {...register('name')} />
-        {errors.name && <p>{errors.name.message}</p>}
-
-        <input type="email" placeholder="Email" {...register('email')} />
-        {errors.email && <p>{errors.email.message}</p>}
-
-        {/* Поле с живым анализом */}
-        <SemanticField
-          name="message"
-          label="Describe your issue"
-          rows={5}
-          placeholder="My payment didn't go through"
-        />
-
-        <button type="submit">Submit</button>
-      </form>
-    </FormProvider>
-  )
-}
-```
-
-> **Важно:** `SemanticField` берёт форму через `useFormContext()`, поэтому форма **обязательно** должна быть обёрнута в `<FormProvider {...form}>`.
-
----
-
-## API
-
-### `useSemanticForm(options)`
-
-Хук, который создаёт форму react-hook-form с `zod`-валидацией и добавляет семантические возможности.
-
-**Параметры (`options`):**
-
-| Параметр           | Тип                           | Обязательный            | Описание                                                                           |
-| ------------------ | ----------------------------- | ----------------------- | ---------------------------------------------------------------------------------- |
-| `schema`           | `ZodSchema`                   | да                      | Zod-схема формы. Передаётся в `zodResolver`.                                       |
-| `semanticFields`   | `string[]`                    | нет (по умолчанию `[]`) | Имена полей, для которых разрешён семантический анализ в `getSemanticResult`.      |
-| `onSemanticResult` | `(fieldName, result) => void` | нет                     | Колбэк, вызывается каждый раз при вычислении результата через `getSemanticResult`. |
-
-**Возвращает** всё, что возвращает `useForm()` (`register`, `handleSubmit`, `reset`, `formState`, `control` и т. д.), плюс:
-
-| Поле                           | Тип                                  | Описание                                                                                                        |
-| ------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `semanticResults`              | `Record<string, AnalysisResult>`     | Последние результаты анализа по именам полей.                                                                   |
-| `getSemanticResult(fieldName)` | `(string) => AnalysisResult \| null` | Анализирует текущее значение поля. Вернёт `null`, если поля нет в `semanticFields` или текст короче 8 символов. |
-| `analyzeField`                 | `(text: string) => AnalysisResult`   | Прямая ссылка на `analyzeText`. Удобно вызывать в `onSubmit`.                                                   |
-
-Пример с колбэком:
-
-```jsx
-const form = useSemanticForm({
-  schema,
-  semanticFields: ['message'],
-  onSemanticResult: (field, result) => {
-    console.log(`Поле ${field}: ${result.category}`)
-  },
-})
-```
-
----
-
-### `SemanticField`
-
-Готовое многострочное поле (`<textarea>`) с подключением к react-hook-form и панелью живого анализа.
-
-**Props:**
-
-| Prop          | Тип      | По умолчанию | Описание                                   |
-| ------------- | -------- | ------------ | ------------------------------------------ |
-| `name`        | `string` | —            | Имя поля в форме (то же, что в схеме zod). |
-| `label`       | `string` | —            | Подпись над полем.                         |
-| `rows`        | `number` | `5`          | Количество строк textarea.                 |
-| `placeholder` | `string` | —            | Плейсхолдер.                               |
-
-**Что отображается:**
-
-- сам textarea (рамка краснеет при ошибке валидации, текст ошибки показывается под полем);
-- как только в поле больше 8 символов, появляется панель **Live semantic analysis**:
-  - бейдж с названием отдела и процентом уверенности;
-  - три полоски с оценками по каждой категории;
-  - до 8 найденных ключевых слов («Matched keywords»).
-
-Цвета категорий: finance — зелёный, technical — синий, support — оранжевый, general — фиолетовый.
-
-Стили сейчас задаются inline-объектом прямо в компоненте. Чтобы поменять внешний вид, правьте объект `styles` и `CATEGORY_META` в `SemanticField.jsx`.
-
----
-
-### `analyzeText(text)`
-
-Чистая функция, не зависит от React. Можно использовать отдельно, на сервере или в любом другом коде.
-
-```js
-import { analyzeText } from './lib'
-
-const result = analyzeText("My payment didn't go through, please refund me")
-```
-
-**Возвращает объект `AnalysisResult`:**
-
-| Поле              | Тип                                                  | Описание                                                                       |
-| ----------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `category`        | `'finance' \| 'technical' \| 'support' \| 'general'` | Итоговая категория. `general`, если ни одна не набрала больше 20%.             |
-| `confidence`      | `number` (0–1)                                       | Уверенность в категории.                                                       |
-| `scores`          | `{ finance, technical, support }`                    | Нормализованные оценки; в сумме дают 1 (или все 0, если совпадений нет).       |
-| `matchedKeywords` | `{ word: string, category: string }[]`               | Уникальные ключевые слова, которые хорошо совпали (качество совпадения > 0.5). |
-| `nouns`           | `string[]`                                           | Существительные, найденные в тексте.                                           |
-| `verbs`           | `string[]`                                           | Глаголы, найденные в тексте.                                                   |
-
-Пример результата (значения приблизительные):
-
-```js
-{
-  category: 'finance',
-  confidence: 1,
-  scores: { finance: 0.8, technical: 0.1, support: 0.1 },
-  matchedKeywords: [
-    { word: 'payment', category: 'finance' },
-    { word: 'refund',  category: 'finance' },
-  ],
-  nouns: ['payment'],
-  verbs: ['go through', 'refund']
-}
-```
-
----
-
-## Категории и ключевые слова
-
-Словари лежат в константе `CATEGORY_KEYWORDS` в `src/lib/analyzeText.js`:
-
-- **finance** — payment, pay, paid, billing, invoice, refund, charge, transaction, subscription, price, fee, cost, receipt, bank, credit, debit, purchase, order
-- **technical** — bug, error, crash, broken, fix, issue, glitch, fail, not working, slow, down, outage, server, login failed, cannot login, reset, loading
-- **support** — help, account, password, access, blocked, locked, profile, settings, notification, email, username, sign in, sign up, verification, two factor
-
-### Как добавить или изменить категорию
-
-1. Добавьте слова в `CATEGORY_KEYWORDS`. Для каждой категории автоматически создаётся свой поисковик `Fuse`.
-2. Если добавляете **новую** категорию, нужно ещё обновить места, где перечислены три текущие категории:
-   - объекты `scores` и `normalizedScores` в `analyzeText` (там захардкожены `finance`, `technical`, `support`);
-   - `CATEGORY_META` в `SemanticField.jsx` (название и цвет);
-   - `CATEGORY_COLORS` в демо, если используете его.
-
-Чувствительность нечёткого поиска регулируется параметром `threshold: 0.35` в настройках `Fuse` (0 — только точное совпадение, 1 — совпадёт почти всё).
-
----
-
-## Как считается результат
-
-Пошагово, что делает `analyzeText`:
-
-1. **Токенизация.** С помощью `compromise` из текста берутся существительные, глаголы и все термы. К ним добавляется ещё и весь текст целиком; дубликаты убираются.
-2. **Нечёткий поиск.** Каждый токен прогоняется через `Fuse` каждой категории. Берётся лучшее совпадение; его вес — `1 - score` (чем ближе к точному совпадению, тем ближе к 1).
-3. **Накопление.** Веса складываются в `scores` по категориям. Если вес лучшего совпадения > 0.5, слово попадает в `matchedKeywords`.
-4. **Нормализация.** Оценки делятся на сумму, чтобы получить доли (0–1). Если совпадений нет, все оценки равны 0.
-5. **Категория.** Побеждает категория с максимальной долей, но только если она больше 0.2. Иначе результат — `general`.
-6. **Уверенность.** `confidence = min(максимальная_доля × 2.5, 1)`.
-
----
-
-## Демо-приложение
-
-Запускается через `npm run dev` (корень Vite — папка `demo`). В нём две вкладки:
-
-- **Classic Form** — обычная форма на react-hook-form + zod (имя, email, тема, сообщение от 20 символов). Нужна для сравнения.
-- **Semantic Form** — форма обращения с `SemanticField`. Под полем идёт живой анализ, а после отправки тикет попадает в список «Routed tickets» с определённой категорией и уверенностью.
-
-Попробуйте ввести в поле сообщения:
-
-- `My payment didn't go through` → finance
-- `The app keeps crashing` → technical
-- `I forgot my password and my account is locked` → support
-
----
-
-## Структура проекта
-
-```
-teza/
-├── package.json            # зависимости, скрипты, main -> src/lib/index.js
-├── vite.config.js          # Vite, root = ./demo
-├── src/
-│   └── lib/                # ← сама библиотека
-│       ├── index.js            # публичные экспорты
-│       ├── analyzeText.js      # NLP-анализ текста
-│       ├── useSemanticForm.js  # хук поверх react-hook-form
-│       └── SemanticField.jsx   # поле с живой панелью анализа
-└── demo/                   # демо-приложение
+web/
+├── package.json
+├── vite.config.js            # Vite root is the demo folder
+└── demo/
     ├── index.html
     └── src/
-        ├── main.jsx
-        ├── App.jsx                       # вкладки Classic / Semantic
-        └── components/
-            ├── ClassicForm.jsx
-            └── SemanticFormDemo.jsx
+        ├── main.jsx                  # entry point
+        ├── App.jsx                   # page with the form
+        ├── components/
+        │   └── SemanticFormDemo.jsx  # form and request list
+        └── lib/
+            ├── analyzeText.js        # topic detection
+            ├── useSemanticForm.js    # hook on top of react-hook-form
+            ├── SemanticField.jsx     # field with live analysis
+            └── index.js              # exports
 ```
+
+## How the topic is detected
+
+1. `compromise` splits the text into words.
+2. `fuse.js` fuzzy-matches them against the category dictionaries.
+3. The category with the largest share of matches wins.
+
+| Category    | Example words             |
+| ----------- | ------------------------- |
+| `finance`   | payment, invoice, refund  |
+| `technical` | bug, error, crash         |
+| `support`   | account, password, access |
+| `general`   | no matches                |
+
+## Prototype limitations
+
+- English only.
+- Dictionaries are small and hardcoded.
+- The confidence value is inflated: it is the share of matches times 2.5 (capped at 100%), not a probability.
+- No tests yet.
+
+## Target architecture (not implemented yet)
+
+```mermaid
+flowchart LR
+    W[Web form] --> API[API in Go]
+    S[Email and chats] --> IN[Intake in Go]
+    API --> MQ[(RabbitMQ)]
+    IN --> MQ
+    MQ --> C[Classifier]
+    C --> MQ
+    MQ --> R[Rules]
+    R --> MQ
+    MQ --> T[Connectors: Linear, Jira, Notion]
+    MQ --> N[Notifications: Telegram, Slack, email]
+```
+
+Storage: PostgreSQL, Redis, object storage.
+
+## First version plan
+
+Goal: form → API → PostgreSQL → RabbitMQ → classifier → rule → Telegram.
+
+- [x] Move the frontend to `web/`
+- [x] Simplify the demo
+- [ ] Docker Compose: PostgreSQL, RabbitMQ, Redis
+- [ ] Go API: `POST /messages`
+- [ ] Database migrations
+- [ ] Outbox and publishing to the queue
+- [ ] Classifier
+- [ ] Rules
+- [ ] Telegram notification
+- [ ] Connect the form to the API
 
 ---
 
-## Ограничения и подводные камни
+<a id="ru"></a>
 
-Это стоит знать до использования:
+# Система маршрутизации обращений (дипломный проект)
 
-- **Только английский язык.** Словари ключевых слов и модель `compromise` рассчитаны на английский. Русский текст будет определяться как `general`, пока вы не добавите русские слова (и, вероятно, не замените `compromise`).
-- **Словари небольшие и зашиты в код.** Результат — эвристика на ключевых словах, а не настоящая языковая модель. Для серьёзной маршрутизации слова нужно расширять под вашу предметную область.
-- **Разные пороги длины.** `SemanticField` показывает анализ при длине текста **больше 8** символов, а `getSemanticResult` в хуке возвращает результат при длине **не меньше 8**. На практике разница в один символ.
-- **`getSemanticResult` вызывает `setState`.** Внутри хука он обновляет `semanticResults`, поэтому его нельзя вызывать прямо в теле рендера компонента, иначе можно получить бесконечный цикл перерисовок. Вызывайте его в обработчиках или эффектах. Если нужен только результат без состояния, используйте `analyzeField(text)` или `analyzeText(text)`.
-- **Не опубликована в npm.** В `package.json` нет сборки библиотеки, поле `main` указывает на исходники (`.js` и `.jsx`). Для использования в другом проекте нужен сборщик с поддержкой JSX (Vite, webpack и т. д.), либо копирование `src/lib/`.
-- **Нет TypeScript-типов.** Типы в этой документации приведены для описания контракта.
-- **Стили inline.** Нет CSS-классов или темизации; менять внешний вид нужно прямо в коде компонента.
-- **Нет лицензии.** В проекте не указана лицензия: если собираетесь распространять код, добавьте поле `license` в `package.json` и файл `LICENSE`.
+Система принимает обращения в поддержку, определяет их тему, создаёт задачу в трекере, уведомляет команду и отвечает клиенту на его языке.
+
+**Текущее состояние:** готов только прототип фронтенда. Бэкенда пока нет.
+
+## Что работает сейчас
+
+- Форма обращения: имя, email, текст.
+- Проверка полей через Zod.
+- Определение темы прямо в браузере, пока пользователь печатает.
+- Список отправленных обращений с темой и уверенностью.
+
+Обращения никуда не отправляются и исчезают после перезагрузки страницы.
+
+## Запуск
+
+Нужен Node.js 20.19+ или 22.12+.
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Сборка: `npm run build`.
+
+## Структура
+
+```
+web/
+├── package.json
+├── vite.config.js            # корень Vite — папка demo
+└── demo/
+    ├── index.html
+    └── src/
+        ├── main.jsx                  # точка входа
+        ├── App.jsx                   # страница с формой
+        ├── components/
+        │   └── SemanticFormDemo.jsx  # форма и список обращений
+        └── lib/
+            ├── analyzeText.js        # определение темы
+            ├── useSemanticForm.js    # хук поверх react-hook-form
+            ├── SemanticField.jsx     # поле с живым анализом
+            └── index.js              # экспорты
+```
+
+## Как определяется тема
+
+1. `compromise` разбивает текст на слова.
+2. `fuse.js` нечётко сравнивает их со словарями категорий.
+3. Побеждает категория с наибольшей долей совпадений.
+
+| Категория   | Примеры слов              |
+| ----------- | ------------------------- |
+| `finance`   | payment, invoice, refund  |
+| `technical` | bug, error, crash         |
+| `support`   | account, password, access |
+| `general`   | совпадений нет            |
+
+## Ограничения прототипа
+
+- Понимает только английский.
+- Словари маленькие и записаны в коде.
+- Показатель уверенности завышен: это доля совпадений, умноженная на 2,5 (не больше 100%), а не вероятность.
+- Тестов пока нет.
+
+## Целевая архитектура (ещё не реализована)
+
+```mermaid
+flowchart LR
+    W[Веб-форма] --> API[API на Go]
+    S[Почта и чаты] --> IN[Intake на Go]
+    API --> MQ[(RabbitMQ)]
+    IN --> MQ
+    MQ --> C[Классификатор]
+    C --> MQ
+    MQ --> R[Правила]
+    R --> MQ
+    MQ --> T[Коннекторы: Linear, Jira, Notion]
+    MQ --> N[Уведомления: Telegram, Slack, email]
+```
+
+Хранение: PostgreSQL, Redis, объектное хранилище.
+
+## План первой версии
+
+Цель: форма → API → PostgreSQL → RabbitMQ → классификатор → правило → Telegram.
+
+- [x] Перенести фронтенд в `web/`
+- [x] Упростить демо
+- [ ] Docker Compose: PostgreSQL, RabbitMQ, Redis
+- [ ] API на Go: `POST /messages`
+- [ ] Миграции базы
+- [ ] Outbox и публикация в очередь
+- [ ] Классификатор
+- [ ] Правила
+- [ ] Уведомление в Telegram
+- [ ] Подключить форму к API
