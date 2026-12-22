@@ -18,14 +18,6 @@ const styles = {
     background: '#f3f4f6',
     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   },
-  header: {
-    background: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)',
-    padding: '40px 24px',
-    textAlign: 'center',
-    color: 'white',
-  },
-  title: { margin: '0 0 8px', fontSize: 32, fontWeight: 800 },
-  titleAccent: { color: '#a5b4fc' },
   main: { maxWidth: 720, margin: '0 auto', padding: '32px 16px' },
   panel: {
     background: 'white',

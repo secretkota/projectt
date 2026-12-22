@@ -24,7 +24,6 @@ export function SemanticFormDemo() {
 
   const form = useSemanticForm({
     schema,
-    semanticFields: ['message'],
   })
 
   const {

@@ -1,22 +1,62 @@
-
 import Fuse from 'fuse.js'
 import nlp from 'compromise'
 
 const CATEGORY_KEYWORDS = {
   finance: [
-    'payment', 'pay', 'paid', 'billing', 'invoice', 'refund',
-    'charge', 'transaction', 'subscription', 'price', 'fee',
-    'cost', 'receipt', 'bank', 'credit', 'debit', 'purchase', 'order',
+    'payment',
+    'pay',
+    'paid',
+    'billing',
+    'invoice',
+    'refund',
+    'charge',
+    'transaction',
+    'subscription',
+    'price',
+    'fee',
+    'cost',
+    'receipt',
+    'bank',
+    'credit',
+    'debit',
+    'purchase',
+    'order',
   ],
   technical: [
-    'bug', 'error', 'crash', 'broken', 'fix', 'issue', 'glitch',
-    'fail', 'not working', 'slow', 'down', 'outage', 'server',
-    'login failed', 'cannot login', 'reset', 'loading',
+    'bug',
+    'error',
+    'crash',
+    'broken',
+    'fix',
+    'issue',
+    'glitch',
+    'fail',
+    'not working',
+    'slow',
+    'down',
+    'outage',
+    'server',
+    'loading',
   ],
   support: [
-    'help', 'account', 'password', 'access', 'blocked', 'locked',
-    'profile', 'settings', 'notification', 'email', 'username',
-    'sign in', 'sign up', 'verification', 'two factor',
+    'help',
+    'account',
+    'password',
+    'access',
+    'blocked',
+    'locked',
+    'profile',
+    'settings',
+    'notification',
+    'email',
+    'username',
+    'sign in',
+    'sign up',
+    'verification',
+    'two factor',
+    'login failed',
+    'cannot login',
+    'reset',
   ],
 }
 
@@ -24,7 +64,7 @@ const categorySearchers = Object.fromEntries(
   Object.entries(CATEGORY_KEYWORDS).map(([category, words]) => [
     category,
     new Fuse(words, { threshold: 0.35, includeScore: true }),
-  ])
+  ]),
 )
 
 export function analyzeText(text) {
@@ -59,14 +99,14 @@ export function analyzeText(text) {
     total === 0
       ? { finance: 0, technical: 0, support: 0 }
       : Object.fromEntries(
-          Object.entries(scores).map(([k, v]) => [k, v / total])
+          Object.entries(scores).map(([k, v]) => [k, v / total]),
         )
 
   const sorted = Object.entries(normalizedScores).sort((a, b) => b[1] - a[1])
 
   const category = sorted[0][1] > 0.2 ? sorted[0][0] : 'general'
 
-  const confidence = Math.min(sorted[0][1] * 2.5, 1)
+  const confidence = Math.min(sorted[0][1], 1)
 
   const uniqueKeywords = [
     ...new Map(matchedKeywords.map((k) => [k.word, k])).values(),
